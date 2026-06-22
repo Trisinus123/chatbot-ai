@@ -1,0 +1,118 @@
+<%- include('partials/header') %>
+
+<div class="min-h-screen flex flex-col items-center justify-center py-8">
+  <div class="w-full max-w-2xl bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col" style="height: 80vh;">
+    
+    <!-- Header -->
+    <div class="bg-indigo-600 px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+          <i class="fa-solid fa-robot text-white"></i>
+        </div>
+        <div>
+          <p class="font-semibold text-white">Chatbot AI</p>
+          <p class="text-xs text-indigo-200">Powered by Gemini</p>
+        </div>
+      </div>
+      <form method="POST" action="/chat/reset">
+        <button type="submit" class="text-indigo-200 hover:text-white text-xs flex items-center gap-1">
+          <i class="fa-solid fa-rotate-right"></i> Reset
+        </button>
+      </form>
+    </div>
+
+    <!-- Messages -->
+    <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4" id="messages">
+      <% if (messages.length === 0) { %>
+      <div class="text-center text-slate-400 text-sm mt-8">
+        <i class="fa-solid fa-comments text-3xl mb-2 block"></i>
+        Mulai percakapan dengan AI!
+      </div>
+      <% } %>
+      <% messages.forEach(m => { %>
+      <div class="flex <%= m.role === 'user' ? 'justify-end' : 'justify-start' %>">
+        <div class="max-w-xs lg:max-w-md px-4 py-2.5 rounded-2xl text-sm
+          <%= m.role === 'user' ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-slate-100 text-slate-800 rounded-bl-none' %>">
+          <%= m.text %>
+        </div>
+      </div>
+      <% }) %>
+    </div>
+
+    <!-- Input -->
+    <div class="px-6 py-4 border-t border-slate-100">
+      <div class="flex gap-2">
+        <input type="text" id="messageInput" placeholder="Ketik pesan..."
+          class="flex-1 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+        <button onclick="sendMessage()" id="sendBtn"
+          class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i> Kirim
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Scroll ke bawah otomatis
+  const messagesDiv = document.getElementById('messages');
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+  // Kirim pesan dengan Enter
+  document.getElementById('messageInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') sendMessage();
+  });
+
+  async function sendMessage() {
+    const input = document.getElementById('messageInput');
+    const message = input.value.trim();
+    if (!message) return;
+
+    // Tampilkan pesan user
+    addMessage(message, 'user');
+    input.value = '';
+
+    // Disable tombol
+    document.getElementById('sendBtn').disabled = true;
+    addMessage('...', 'assistant', 'typing');
+
+    try {
+      const res = await fetch('/chat/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message })
+      });
+      const data = await res.json();
+
+      // Hapus typing indicator
+      document.getElementById('typing')?.remove();
+
+      if (data.success) {
+        addMessage(data.message, 'assistant');
+      } else {
+        addMessage('Maaf, terjadi kesalahan.', 'assistant');
+      }
+    } catch (err) {
+      document.getElementById('typing')?.remove();
+      addMessage('Maaf, tidak bisa terhubung.', 'assistant');
+    }
+
+    document.getElementById('sendBtn').disabled = false;
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function addMessage(text, role, id = '') {
+    const div = document.createElement('div');
+    div.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+    if (id) div.id = id;
+    div.innerHTML = `
+      <div class="max-w-xs lg:max-w-md px-4 py-2.5 rounded-2xl text-sm
+        ${role === 'user' ? 'Fbg-indigo-600 text-white rounded-br-none' : 'bg-slate-100 text-slate-800 rounded-bl-none'}">
+        ${text}
+      </div>`;
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+</script>
+
+<%- include('partials/footer') %>
